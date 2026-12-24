@@ -1,0 +1,31 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -o noor-v4-2026.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build release
+        working-directory: noor-alsunna-apk
+        run: gradle assembleRelease --no-daemon
+      - name: Sign APK
+        run: |
+          keytool -genkeypair -v -keystore noor.keystore -alias noor -keyalg RSA -keysize 2048 -validity 10000 -storepass noor1234 -keypass noor1234 -dname "CN=Noor Alsunna"
+          APK=$(find noor-alsunna-apk/app/build/outputs/apk/release -name "*.apk" | head -1)
+          $ANDROID_HOME/build-tools/34.0.0/zipalign -f 4 "$APK" aligned.apk
+          $ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks noor.keystore --ks-pass pass:noor1234 --key-pass pass:noor1234 --out noor-alsunna.apk aligned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noor-alsunna-apk
+          path: noor-alsunna.apk
